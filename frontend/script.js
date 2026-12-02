@@ -1436,8 +1436,10 @@ function mergeStudentRecords(incomingStudents, options = {}) {
             familyContact: student.familyContact || localStudent.familyContact || '',
             familyAddedAt: student.familyAddedAt || localStudent.familyAddedAt || '',
             enrollmentStatus: student.enrollmentStatus || localStudent.enrollmentStatus || (student.isTerminated ? 'Terminated' : 'Active'),
+            stuckOffAt: student.stuckOffAt || localStudent.stuckOffAt || '',
             terminatedAt: student.terminatedAt || localStudent.terminatedAt || '',
             terminationNote: student.terminationNote || localStudent.terminationNote || '',
+            isTerminated: student.isTerminated ?? localStudent.isTerminated ?? false,
             plainPassword: student.plainPassword || localStudent.plainPassword ||
                 (localStudent.password && !isHashedPassword(localStudent.password) ? localStudent.password : '')
         };
@@ -1487,15 +1489,15 @@ function mergeTeacherRecords(incomingTeachers) {
 }
 
 function isStudentTerminated(student) {
-    const enrollmentStatus = String(student?.enrollmentStatus || '').trim().toLowerCase();
-    if (enrollmentStatus === 'terminated' || enrollmentStatus === 'left' || enrollmentStatus === 'inactive' || enrollmentStatus === 'stuck off' || enrollmentStatus === 'stuck-off' || enrollmentStatus === 'stuckoff') return true;
+    const enrollmentStatus = String(student?.enrollmentStatus || student?.studentStatus || student?.status || '').trim().toLowerCase().replace(/[_-]+/g, ' ');
+    if (enrollmentStatus === 'terminated' || enrollmentStatus === 'left' || enrollmentStatus === 'inactive' || isStudentStuckOff(student)) return true;
     if (student?.isTerminated === true) return true; // legacy
     return String(student?.feesStatus || '').trim().toLowerCase() === 'terminated';
 }
 
 function isStudentStuckOff(student) {
-    const enrollmentStatus = String(student?.enrollmentStatus || '').trim().toLowerCase();
-    return enrollmentStatus === 'stuck off' || enrollmentStatus === 'stuck-off' || enrollmentStatus === 'stuckoff';
+    const enrollmentStatus = String(student?.enrollmentStatus || student?.studentStatus || student?.status || '').trim().toLowerCase().replace(/[_-]+/g, ' ');
+    return student?.isStuckOff === true || enrollmentStatus === 'stuck off' || enrollmentStatus === 'stuckoff';
 }
 
 function isTeacherStuckOff(teacher) {
@@ -6320,7 +6322,7 @@ function viewStudent(student) {
         viewStudentSection: student.section || 'General',
         viewStudentCampus: student.campusName || '-',
         viewStudentGender: student.gender || '-',
-        viewStudentStatus: isStudentTerminated(student) ? 'Terminated' : (student.feesStatus || 'Pending'),
+        viewStudentStatus: isStudentStuckOff(student) ? 'Stuck Off' : (isStudentTerminated(student) ? 'Terminated' : (student.feesStatus || 'Pending')),
         viewStudentPhone: student.parentPhone || '-',
         viewStudentAddress: student.address || '-',
         viewStudentGuardianName: student.guardianName || '-',
@@ -6989,7 +6991,7 @@ function renderStuckOffStudents() {
     const container = document.getElementById('stuckoffStudentsList');
     if (!container) return;
 
-    const students = getArrayData(STORAGE_KEY_STUDENTS).filter(isStudentTerminated);
+    const students = getArrayData(STORAGE_KEY_STUDENTS).filter(isStudentStuckOff);
     if (!students.length) {
         container.innerHTML = '<div class="admin-record-empty">No stuck off students found.</div>';
         return;
@@ -7023,7 +7025,7 @@ function renderStuckOffStudents() {
 
 function getStuckOffStudentRecords() {
     return getArrayData(STORAGE_KEY_STUDENTS)
-        .filter(isStudentTerminated)
+        .filter(isStudentStuckOff)
         .map((student) => ({
             type: 'Student',
             id: student.id,
