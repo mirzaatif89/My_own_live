@@ -291,8 +291,8 @@
         }
 
         .challan-school-logo {
-            width: 58px;
-            height: 58px;
+            width: 82px;
+            height: 82px;
             object-fit: contain;
             display: block;
             margin: 0;
@@ -1061,20 +1061,20 @@
             }
 
             .challan-school-mark {
-                width: 11mm;
+                width: 15mm;
                 padding: 0.35mm !important;
             }
 
             .challan-school-header {
-                min-height: 8mm;
+                min-height: 13mm;
                 gap: 2mm;
             }
 
             .challan-school-logo {
-                width: 7mm;
-                height: 7mm;
-                max-width: 7mm;
-                max-height: 7mm;
+                width: 12mm;
+                height: 12mm;
+                max-width: 12mm;
+                max-height: 12mm;
                 object-fit: contain;
             }
 
@@ -1577,9 +1577,9 @@
                 const data = await response.json();
                 const students = typeof mergeStudentRecords === 'function' ? mergeStudentRecords(data) : data;
                 localStorage.setItem(STORAGE_KEY_STUDENTS, JSON.stringify(students));
-                challanStudents = [...students].sort((a, b) => (a.fullName || '').localeCompare(b.fullName || ''));
+                challanStudents = [...students].filter((student) => !isStudentStuckOff(student)).sort((a, b) => (a.fullName || '').localeCompare(b.fullName || ''));
             } catch (error) {
-                challanStudents = [...getData(STORAGE_KEY_STUDENTS)].sort((a, b) => (a.fullName || '').localeCompare(b.fullName || ''));
+                challanStudents = [...getData(STORAGE_KEY_STUDENTS)].filter((student) => !isStudentStuckOff(student)).sort((a, b) => (a.fullName || '').localeCompare(b.fullName || ''));
             }
             await mergeChallanFeePaymentsIntoMonthlyStore();
         }
@@ -2005,6 +2005,7 @@
             const selectedClass = normalizeClassLabel(classFilter ? classFilter.value : '');
             const selectedClassKey = getClassKey(selectedClass);
             return challanStudents.filter((student) => {
+                if (isStudentStuckOff(student)) return false;
                 if (selectedCampusKey) {
                     const campusKey = normalizeCampusKey(student?.campusName || '');
                     if (!campusKey || campusKey !== selectedCampusKey) return false;
@@ -3365,6 +3366,11 @@
             return String(student?.feesStatus || '').trim().toLowerCase() === 'terminated';
         }
 
+        function isStudentStuckOff(student) {
+            const status = String(student?.enrollmentStatus || student?.studentStatus || student?.status || '').trim().toLowerCase().replace(/[_-]+/g, ' ');
+            return student?.isStuckOff === true || status === 'stuck off' || status === 'stuckoff';
+        }
+
         function generateBulkChallanNumber(student, feeMonthLabel) {
             const feeKey = buildChallanKeyPart(feeMonthLabel) || buildChallanKeyPart(new Date().getFullYear());
             const studentKeySource = student?.id || student?.studentCode || student?.rollNo || '';
@@ -3398,6 +3404,11 @@
             const selectedStudent = getSelectedChallanStudent();
             if (!selectedStudent) {
                 alert('Please select a student to print challans.');
+                return;
+            }
+
+            if (isStudentStuckOff(selectedStudent)) {
+                alert('Fee challan printing is disabled for stuck-off students.');
                 return;
             }
 
@@ -3883,7 +3894,7 @@
             const notes = document.getElementById('challanNotes').value.trim() || 'No additional instructions.';
             
             // Get all students with PENDING fees (due)
-            const allStudents = challanStudents.filter(s => !isStudentTerminated(s));
+            const allStudents = challanStudents.filter(s => !isStudentTerminated(s) && !isStudentStuckOff(s));
             if (!allStudents.length) {
                 alert('No active students found.');
                 return;

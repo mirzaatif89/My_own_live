@@ -3049,13 +3049,13 @@
             const diaryItems = Array.isArray(items) ? items : [items].filter(Boolean);
             const firstItem = diaryItems[0] || {};
             const studentName = escapeHtml(student.fullName || loggedInUser?.fullName || 'Student');
-            const className = escapeHtml(firstItem.classGrade || '-');
+            const className = escapeHtml(`${firstItem.classGrade || '-'} - Section ${firstItem.section || 'General'}`);
             const date = escapeHtml(firstItem.date || '-');
             const subjectBlocks = diaryItems.map((item, index) => `
                 <tr>
                     <td>${index + 1}<\/td>
                     <td>${escapeHtml(item.title || 'Subject')}<\/td>
-                    <td>${escapeHtml(item.details || '-').replace(/\n/g, '<br>')}<\/td>
+                    <td>${item.file?.dataUrl ? `<img src="${item.file.dataUrl}" alt="Class diary" style="display:block;max-width:100%;max-height:560px;object-fit:contain;margin:6px auto;">` : ''}${item.details && item.details !== 'Diary image uploaded.' ? escapeHtml(item.details).replace(/\n/g, '<br>') : ''}<\/td>
                 <\/tr>
             `).join('');
             const logoMarkup = logoDataUrl
@@ -3133,7 +3133,7 @@
         async function downloadPortalDiaryGroup(encodedGroupKey) {
             const groupKey = decodeURIComponent(encodedGroupKey || '');
             const student = getCurrentPortalStudent();
-            const items = getClassWiseItems(STUDENT_DIARY_KEY, student).filter((entry) => `${entry.campusName || ''}|${entry.classGrade || '-'}|${entry.date || '-'}` === groupKey);
+            const items = getClassWiseItems(STUDENT_DIARY_KEY, student).filter((entry) => `${entry.campusName || ''}|${entry.classGrade || '-'}|${entry.section || 'General'}|${entry.date || '-'}` === groupKey);
             if (!items.length) {
                 showAppAlert('Diary entry was not found.', 'Download Failed');
                 return;
@@ -3407,8 +3407,14 @@
         function getClassWiseItems(key, student = {}) {
             const studentClass = normalizeClassName(student.classGrade);
             const studentCampus = normalizePortalCampusName(student.campusName || loggedInUser?.campusName || 'Main Campus');
+            const studentSection = normalizeLoose(student.section || '');
             const classItems = getPortalData(key)
-                .filter((item) => normalizeClassName(item.classGrade) === studentClass);
+                .filter((item) => normalizeClassName(item.classGrade) === studentClass)
+                .filter((item) => {
+                    if (key !== STUDENT_DIARY_KEY) return true;
+                    const itemSection = normalizeLoose(item.section || '');
+                    return !itemSection || !studentSection || itemSection === studentSection;
+                });
             const exactCampusItems = classItems.filter((item) => {
                 const itemCampus = normalizePortalCampusName(item.campusName || item.branchName || item.campus || '');
                 return !itemCampus || !studentCampus || itemCampus === studentCampus;
@@ -3421,12 +3427,13 @@
         function groupPortalDiaryItems(items = []) {
             const groups = new Map();
             items.forEach((item) => {
-                const key = `${item.campusName || ''}|${item.classGrade || '-'}|${item.date || '-'}`;
+                const key = `${item.campusName || ''}|${item.classGrade || '-'}|${item.section || 'General'}|${item.date || '-'}`;
                 if (!groups.has(key)) {
                     groups.set(key, {
                         key,
                         campusName: item.campusName || '',
                         classGrade: item.classGrade || '-',
+                        section: item.section || 'General',
                         date: item.date || '-',
                         items: []
                     });
@@ -3452,12 +3459,13 @@
             list.innerHTML = groups.map((group) => `
                 <article class="portal-content-card">
                     <h4>${escapeHtml(group.classGrade)} Class Diary</h4>
-                    <div class="portal-content-meta">${escapeHtml([group.date, group.campusName].filter(Boolean).join(' | '))} - ${group.items.length} subject${group.items.length === 1 ? '' : 's'}</div>
+                    <div class="portal-content-meta">${escapeHtml([group.date, group.campusName].filter(Boolean).join(' | '))} - Section ${escapeHtml(group.section)}</div>
                     <div class="portal-diary-subjects">
                         ${group.items.map((item) => `
                             <div class="portal-diary-subject">
-                                <strong>${escapeHtml(item.title || 'Subject')}</strong>
-                                <p>${escapeHtml(item.details || '-')}</p>
+                                <strong>${escapeHtml(item.title || 'Class Diary')}</strong>
+                                ${item.file?.dataUrl ? `<img src="${item.file.dataUrl}" alt="Class diary" style="display:block;max-width:100%;max-height:620px;object-fit:contain;margin:.65rem auto;border:1px solid #d9ece9;border-radius:8px;">` : ''}
+                                ${item.details && item.details !== 'Diary image uploaded.' ? `<p>${escapeHtml(item.details)}</p>` : ''}
                             </div>
                         `).join('')}
                     </div>

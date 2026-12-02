@@ -1448,9 +1448,10 @@ function normalizeStudentDiaryPayload(payload = {}) {
         id: String(payload.id || `DIARY-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`),
         campusName: String(payload.campusName || '').trim(),
         classGrade,
+        section: String(payload.section || 'General').trim(),
         date,
         title,
-        details,
+        details: details || (payload.file ? 'Diary image uploaded.' : ''),
         file: payload.file ? JSON.stringify(payload.file) : null,
         createdByRole: String(payload.createdByRole || 'Admin').trim(),
         createdByTeacherId: String(payload.createdByTeacherId || '').trim(),
@@ -1477,8 +1478,8 @@ app.post('/api/student-diary', async (req, res) => {
 
     try {
         const record = normalizeStudentDiaryPayload(req.body || {});
-        if (!record.classGrade || !record.date || !record.title || !record.details) {
-            return res.status(400).json({ success: false, message: 'Class, date, subject, and diary details are required.', diary: await listStudentDiaryEntries() });
+        if (!record.classGrade || !record.section || !record.date || !record.title || (!record.details && !record.file)) {
+            return res.status(400).json({ success: false, message: 'Class, section, date, and diary image or note are required.', diary: await listStudentDiaryEntries() });
         }
 
         await sequelize.models.StudentDiary.upsert(record);
@@ -3432,6 +3433,7 @@ function defineStudentModel(db) {
         dob: DataTypes.STRING,
         admissionDate: DataTypes.STRING,
         classGrade: DataTypes.STRING,
+        section: DataTypes.STRING,
         campusName: DataTypes.STRING,
         gender: DataTypes.STRING,
         parentPhone: DataTypes.STRING,
@@ -3567,6 +3569,7 @@ function defineStudentDiaryModel(db) {
         id: { type: DataTypes.STRING, primaryKey: true },
         campusName: { type: DataTypes.STRING, allowNull: true },
         classGrade: { type: DataTypes.STRING, allowNull: false },
+        section: { type: DataTypes.STRING, allowNull: true },
         date: { type: DataTypes.STRING, allowNull: false },
         title: { type: DataTypes.STRING, allowNull: false },
         details: { type: DataTypes.TEXT('long'), allowNull: false },
@@ -3865,6 +3868,7 @@ async function ensureTableColumns(tableName, columnDefinitions) {
 async function ensureLegacySchema() {
     await ensureTableColumns('StudentDiaries', {
         campusName: { type: DataTypes.STRING, allowNull: true },
+        section: { type: DataTypes.STRING, allowNull: true },
         file: { type: DataTypes.TEXT('long'), allowNull: true },
         createdByRole: { type: DataTypes.STRING, allowNull: true },
         createdByTeacherId: { type: DataTypes.STRING, allowNull: true },
@@ -3881,6 +3885,7 @@ async function ensureLegacySchema() {
         dob: { type: DataTypes.STRING, allowNull: true },
         admissionDate: { type: DataTypes.STRING, allowNull: true },
         classGrade: { type: DataTypes.STRING, allowNull: true },
+        section: { type: DataTypes.STRING, allowNull: true },
         campusName: { type: DataTypes.STRING, allowNull: true },
         gender: { type: DataTypes.STRING, allowNull: true },
         parentPhone: { type: DataTypes.STRING, allowNull: true },

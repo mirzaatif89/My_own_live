@@ -1427,6 +1427,7 @@ function mergeStudentRecords(incomingStudents, options = {}) {
             studentCode,
             profileImage: student.profileImage || localStudent.profileImage || '',
             admissionDate: student.admissionDate || localStudent.admissionDate || '',
+            section: student.section || localStudent.section || 'General',
             gender: student.gender || localStudent.gender || '',
             campusName: student.campusName || localStudent.campusName || '',
             familyId: student.familyId || localStudent.familyId || '',
@@ -5864,6 +5865,7 @@ async function saveStudentFormToServer(e) {
         dob: document.getElementById('studentDob').value,
         admissionDate: document.getElementById('admissionDate') ? document.getElementById('admissionDate').value : (existingStudent?.admissionDate || ''),
         classGrade: selectedClassGrade,
+        section: document.getElementById('studentSection')?.value || 'General',
         campusName: document.getElementById('campusName').value,
         parentPhone,
         address: studentAddress,
@@ -6315,6 +6317,7 @@ function viewStudent(student) {
         viewStudentFatherName: student.fatherName || '-',
         viewStudentDob: formatDateForDisplay(student.dob),
         viewStudentClass: student.classGrade || '-',
+        viewStudentSection: student.section || 'General',
         viewStudentCampus: student.campusName || '-',
         viewStudentGender: student.gender || '-',
         viewStudentStatus: isStudentTerminated(student) ? 'Terminated' : (student.feesStatus || 'Pending'),
@@ -7823,6 +7826,7 @@ function editStudent(s) {
     if (document.getElementById('studentDob')) document.getElementById('studentDob').value = s.dob || '';
     if (document.getElementById('admissionDate')) document.getElementById('admissionDate').value = normalizeDateInputValue(s.admissionDate || s.createdAt || '');
     document.getElementById('classGrade').value = s.classGrade;
+    if (document.getElementById('studentSection')) document.getElementById('studentSection').value = s.section || 'General';
     document.getElementById('campusName').value = s.campusName || '';
     document.getElementById('parentPhone').value = s.parentPhone;
     if (document.getElementById('studentAddress')) document.getElementById('studentAddress').value = s.address || '';
